@@ -1,0 +1,106 @@
+﻿@page "/"
+@using YoloPilot.Models.Assistant
+@using YoloPilot.Services.Assistant
+@using YoloPilot.Services.Settings
+@inject IAssistantOrchestratorService AssistantOrchestratorService
+@inject ISettingsService SettingsService
+
+<PageTitle>Personal Assistant</PageTitle>
+
+<RadzenStack Gap="1rem">
+    <RadzenText TextStyle="TextStyle.H4">Personal Assistant</RadzenText>
+    <RadzenText>Default behavior routes requests to Copilot Fleet unless you explicitly target a custom agent or custom fleet.</RadzenText>
+
+    <RadzenCard>
+        <RadzenStack Gap="1rem">
+            <RadzenStack Gap="0.5rem">
+                <RadzenLabel Text="Request" Component="RequestText" />
+                <RadzenTextArea Name="RequestText" @bind-Value="prompt" Rows="4" Style="width:100%" />
+            </RadzenStack>
+
+            <RadzenRow>
+                <RadzenColumn Size="12" SizeMD="6">
+                    <RadzenStack Gap="0.5rem">
+                        <RadzenLabel Text="Custom Agent (optional)" Component="AgentText" />
+                        <RadzenTextBox Name="AgentText" @bind-Value="requestedAgent" Placeholder="e.g. research-agent" Style="width:100%" />
+                    </RadzenStack>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="6">
+                    <RadzenStack Gap="0.5rem">
+                        <RadzenLabel Text="Custom Fleet (optional)" Component="FleetText" />
+                        <RadzenTextBox Name="FleetText" @bind-Value="requestedFleet" Placeholder="e.g. custom-x-fleet" Style="width:100%" />
+                    </RadzenStack>
+                </RadzenColumn>
+            </RadzenRow>
+
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                <RadzenSwitch @bind-Value="requireConfirmation" />
+                <RadzenText>Require confirmation when routing is ambiguous</RadzenText>
+            </RadzenStack>
+
+            <RadzenButton Text="@(isBusy ? "Running..." : "Run")" Icon="play_arrow" Click="RunAsync" Disabled="isBusy" ButtonStyle="ButtonStyle.Primary" />
+        </RadzenStack>
+    </RadzenCard>
+</RadzenStack>
+
+@if (response is not null)
+{
+    <RadzenCard Style="margin-top:1rem;">
+        <RadzenStack Gap="0.5rem">
+            <RadzenText TextStyle="TextStyle.H6">Result</RadzenText>
+            <RadzenText><b>Mode:</b> @response.Decision.Mode</RadzenText>
+            <RadzenText><b>Agent:</b> @(string.IsNullOrWhiteSpace(response.Decision.SelectedAgentName) ? "N/A" : response.Decision.SelectedAgentName)</RadzenText>
+            <RadzenText><b>Fleet:</b> @(string.IsNullOrWhiteSpace(response.Decision.SelectedFleetName) ? "N/A" : response.Decision.SelectedFleetName)</RadzenText>
+            <RadzenText><b>Message:</b> @response.Message</RadzenText>
+            <RadzenText style="opacity:0.7">@response.TimestampUtc</RadzenText>
+        </RadzenStack>
+    </RadzenCard>
+}
+
+@code {
+    private string prompt = string.Empty;
+    private string? requestedAgent;
+    private string? requestedFleet;
+    private bool requireConfirmation = true;
+    private string defaultExecutionMode = "fleet";
+    private bool isBusy;
+    private AssistantResponse? response;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await SettingsService.GetAsync();
+        requireConfirmation = settings.ConfirmBeforeFleetRun;
+        defaultExecutionMode = settings.DefaultExecutionMode;
+    }
+
+    private async Task RunAsync(MouseEventArgs _)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            var agent = string.IsNullOrWhiteSpace(requestedAgent) && defaultExecutionMode == "agent"
+                ? "default-agent"
+                : requestedAgent;
+            var fleet = string.IsNullOrWhiteSpace(requestedFleet) && defaultExecutionMode == "fleet"
+                ? "default"
+                : requestedFleet;
+
+            response = await AssistantOrchestratorService.ProcessAsync(new AssistantRequest
+            {
+                Prompt = prompt,
+                RequestedAgentName = string.IsNullOrWhiteSpace(agent) ? null : agent,
+                RequestedFleetName = string.IsNullOrWhiteSpace(fleet) ? null : fleet,
+                RequireConfirmation = requireConfirmation
+            });
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+}

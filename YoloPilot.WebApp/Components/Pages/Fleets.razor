@@ -1,0 +1,137 @@
+@page "/fleets"
+@using YoloPilot.Models.Fleets
+@using YoloPilot.Services.Fleets
+@inject ICustomFleetService FleetService
+
+<PageTitle>Custom Fleets</PageTitle>
+
+<RadzenStack Gap="1rem">
+    <RadzenText TextStyle="TextStyle.H4">Custom Fleets</RadzenText>
+
+    <RadzenCard>
+        <RadzenStack Gap="0.75rem">
+            <RadzenLabel Text="Name" Component="FleetName" />
+            <RadzenTextBox Name="FleetName" @bind-Value="editor.Name" Style="width:100%" />
+
+            <RadzenLabel Text="Display Name" Component="FleetDisplayName" />
+            <RadzenTextBox Name="FleetDisplayName" @bind-Value="editor.DisplayName" Style="width:100%" />
+
+            <RadzenLabel Text="Description" Component="FleetDescription" />
+            <RadzenTextArea Name="FleetDescription" @bind-Value="editor.Description" Rows="2" Style="width:100%" />
+
+            <RadzenLabel Text="Model (LLM)" Component="FleetModel" />
+            <RadzenTextBox Name="FleetModel" @bind-Value="editor.Model" Style="width:100%" />
+
+            <RadzenLabel Text="Instructions Template" Component="FleetInstructions" />
+            <RadzenTextArea Name="FleetInstructions" @bind-Value="editor.InstructionsTemplate" Rows="4" Style="width:100%" />
+
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                <RadzenSwitch @bind-Value="editor.IsEnabled" />
+                <RadzenText>Enabled</RadzenText>
+            </RadzenStack>
+
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                <RadzenButton Text="Save" Icon="save" Click="SaveAsync" ButtonStyle="ButtonStyle.Primary" />
+                <RadzenButton Text="New" Icon="add" Click="NewFleet" Variant="Variant.Outlined" ButtonStyle="ButtonStyle.Secondary" />
+            </RadzenStack>
+        </RadzenStack>
+    </RadzenCard>
+</RadzenStack>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" ShowIcon="true" Style="margin-top:0.75rem;">@message</RadzenAlert>
+}
+
+@if (fleets.Count == 0)
+{
+    <RadzenAlert AlertStyle="AlertStyle.Info" Variant="Variant.Flat" ShowIcon="true" Style="margin-top:0.75rem;">No custom fleets yet.</RadzenAlert>
+}
+else
+{
+    <RadzenDataGrid Data="fleets" TItem="CustomFleetDefinition" Style="margin-top:0.75rem;" AllowPaging="true" PageSize="10">
+        <Columns>
+            <RadzenDataGridColumn TItem="CustomFleetDefinition" Title="Name">
+                <Template Context="fleet">@fleet.DisplayName (@fleet.Name)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CustomFleetDefinition" Property="Model" Title="Model" />
+            <RadzenDataGridColumn TItem="CustomFleetDefinition" Title="Enabled">
+                <Template Context="fleet">@(fleet.IsEnabled ? "Yes" : "No")</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="CustomFleetDefinition" Title="Actions" Sortable="false" Filterable="false">
+                <Template Context="fleet">
+                    <RadzenButton Text="Edit" Size="ButtonSize.Small" Variant="Variant.Outlined" ButtonStyle="ButtonStyle.Primary" Click="@(args => Edit(args, fleet))" Style="margin-right:0.25rem;" />
+                    <RadzenButton Text="Delete" Size="ButtonSize.Small" Variant="Variant.Outlined" ButtonStyle="ButtonStyle.Danger" Click="@(args => DeleteAsync(args, fleet.Name))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+}
+
+@code {
+    private List<CustomFleetDefinition> fleets = [];
+    private CustomFleetDefinition editor = new();
+    private string? message;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        fleets = (await FleetService.GetAllAsync()).ToList();
+    }
+
+    private async Task SaveAsync(MouseEventArgs _)
+    {
+        if (string.IsNullOrWhiteSpace(editor.Name))
+        {
+            message = "Name is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(editor.DisplayName))
+        {
+            message = "Display name is required.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(editor.Model))
+        {
+            message = "Model/LLM is required.";
+            return;
+        }
+
+        await FleetService.SaveAsync(editor);
+        await LoadAsync();
+        editor = new();
+        message = "Fleet saved.";
+    }
+
+    private void Edit(MouseEventArgs _, CustomFleetDefinition fleet)
+    {
+        editor = new CustomFleetDefinition
+        {
+            Name = fleet.Name,
+            DisplayName = fleet.DisplayName,
+            Description = fleet.Description,
+            Model = fleet.Model,
+            InstructionsTemplate = fleet.InstructionsTemplate,
+            AgentNames = [.. fleet.AgentNames],
+            IsEnabled = fleet.IsEnabled
+        };
+    }
+
+    private async Task DeleteAsync(MouseEventArgs _, string name)
+    {
+        await FleetService.DeleteAsync(name);
+        await LoadAsync();
+        message = "Fleet deleted.";
+    }
+
+    private void NewFleet(MouseEventArgs _)
+    {
+        editor = new();
+    }
+}

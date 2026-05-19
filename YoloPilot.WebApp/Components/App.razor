@@ -1,0 +1,57 @@
+﻿@using YoloPilot.Services.Settings
+@using YoloPilot.WebApp.Theme
+@implements IDisposable
+@inject ISettingsService SettingsService
+@inject ThemeState ThemeState
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <ResourcePreloader />
+    <RadzenTheme Theme="@GetRadzenTheme()" />
+    <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["YoloPilot.WebApp.styles.css"]" />
+    <ImportMap />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveServer" />
+    <ReconnectModal />
+    <script src="_content/Radzen.Blazor/Radzen.Blazor.js"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await SettingsService.GetAsync();
+        ThemeState.SetTheme(settings.Theme);
+        ThemeState.Changed += OnThemeChanged;
+    }
+
+    private string GetRadzenTheme()
+    {
+        return ThemeState.CurrentTheme == "dark"
+            ? "material-dark"
+            : "material";
+    }
+
+    private void OnThemeChanged()
+    {
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ThemeState.Changed -= OnThemeChanged;
+    }
+}

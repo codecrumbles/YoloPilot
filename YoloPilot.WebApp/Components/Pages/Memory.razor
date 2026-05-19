@@ -1,0 +1,101 @@
+@page "/memory"
+@rendermode InteractiveServer
+@using YoloPilot.Models.Memory
+@using YoloPilot.Models.Profile
+@using YoloPilot.Services.Memory
+@using YoloPilot.Services.Profile
+@inject IMemoryService MemoryService
+@inject IUserProfileService UserProfileService
+
+<PageTitle>Memory & Profile</PageTitle>
+
+<RadzenStack Gap="1rem">
+    <RadzenText TextStyle="TextStyle.H4">Memory & Profile</RadzenText>
+
+    <RadzenCard>
+        <RadzenStack Gap="0.75rem">
+            <RadzenText TextStyle="TextStyle.H6">Profile</RadzenText>
+            <RadzenLabel Text="Personality Summary" Component="PersonalitySummary" />
+            <RadzenTextArea Name="PersonalitySummary" @bind-Value="profile.PersonalitySummary" Rows="3" Style="width:100%" />
+
+            <RadzenLabel Text="Display Name" Component="DisplayName" />
+            <RadzenTextBox Name="DisplayName" @bind-Value="profile.DisplayName" Style="width:100%" />
+
+            <RadzenButton Text="Save Profile" Icon="save" Click="@(_ => SaveProfileAsync())" ButtonStyle="ButtonStyle.Primary" />
+        </RadzenStack>
+    </RadzenCard>
+
+    <RadzenCard>
+        <RadzenStack Gap="0.75rem">
+            <RadzenText TextStyle="TextStyle.H6">Add Memory</RadzenText>
+            <RadzenLabel Text="Category" Component="MemoryCategory" />
+            <RadzenTextBox Name="MemoryCategory" @bind-Value="newMemory.Category" Style="width:100%" />
+
+            <RadzenLabel Text="Content" Component="MemoryContent" />
+            <RadzenTextArea Name="MemoryContent" @bind-Value="newMemory.Content" Rows="3" Style="width:100%" />
+
+            <RadzenButton Text="Save Memory" Icon="save" Click="@(_ => AddMemoryAsync())" ButtonStyle="ButtonStyle.Primary" />
+        </RadzenStack>
+    </RadzenCard>
+
+    <RadzenCard>
+        <RadzenStack Gap="0.75rem">
+            <RadzenText TextStyle="TextStyle.H6">Search Memory</RadzenText>
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                <RadzenTextBox @bind-Value="query" Placeholder="Search semantic memory" Style="width: min(560px, 100%);" />
+                <RadzenButton Text="Search" Icon="search" Click="@(_ => SearchAsync())" Variant="Variant.Outlined" ButtonStyle="ButtonStyle.Secondary" />
+            </RadzenStack>
+        </RadzenStack>
+    </RadzenCard>
+</RadzenStack>
+
+@if (results.Count > 0)
+{
+    <RadzenDataList Data="results" TItem="MemorySearchResult" WrapItems="false" Style="margin-top:0.75rem;">
+        <Template Context="result">
+            <RadzenCard>
+                <RadzenStack Gap="0.35rem">
+                    <RadzenText><b>@result.Entry.Category</b>: @result.Entry.Content</RadzenText>
+                    <RadzenText style="opacity:0.7">Score: @result.Score.ToString("0.000")</RadzenText>
+                </RadzenStack>
+            </RadzenCard>
+        </Template>
+    </RadzenDataList>
+}
+
+@code {
+    private UserPersonalityProfile profile = new();
+    private MemoryEntry newMemory = new();
+    private string query = string.Empty;
+    private List<MemorySearchResult> results = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        profile = await UserProfileService.GetAsync();
+        newMemory.UserId = profile.UserId;
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        profile.LastUpdatedUtc = DateTimeOffset.UtcNow;
+        await UserProfileService.SaveAsync(profile);
+    }
+
+    private async Task AddMemoryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newMemory.Content))
+        {
+            return;
+        }
+
+        newMemory.UserId = profile.UserId;
+        newMemory.CreatedUtc = DateTimeOffset.UtcNow;
+        await MemoryService.SaveAsync(newMemory);
+        newMemory = new MemoryEntry { UserId = profile.UserId, Category = "general" };
+    }
+
+    private async Task SearchAsync()
+    {
+        results = (await MemoryService.SearchAsync(query, 10)).ToList();
+    }
+}

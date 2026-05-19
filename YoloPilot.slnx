@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="YoloPilot.Models/YoloPilot.Models.csproj" />
+  <Project Path="YoloPilot.Services/YoloPilot.Services.csproj" Id="2b9cad36-923e-470a-a41f-f318a77659b3" />
+  <Project Path="YoloPilot.WebApp/YoloPilot.WebApp.csproj" />
+</Solution>

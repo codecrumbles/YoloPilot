@@ -1,0 +1,29 @@
+﻿<RadzenPanelMenu Style="height: 100%; border: none;" Click="HandleMenuClick">
+    <RadzenPanelMenuItem Text="Assistant" Icon="smart_toy" Path="/" Click="HandleItemClick" />
+    <RadzenPanelMenuItem Text="Custom Agents" Icon="person_search" Path="/agents" Click="HandleItemClick" />
+    <RadzenPanelMenuItem Text="Custom Fleets" Icon="groups" Path="/fleets" Click="HandleItemClick" />
+    <RadzenPanelMenuItem Text="Memory & Profile" Icon="psychology" Path="/memory" Click="HandleItemClick" />
+    <RadzenPanelMenuItem Text="Settings" Icon="settings" Path="/settings" Click="HandleItemClick" />
+</RadzenPanelMenu>
+
+@code {
+    [Parameter]
+    public EventCallback OnMenuItemSelected { get; set; }
+
+    private async Task HandleItemClick(MenuItemEventArgs _)
+    {
+        if (OnMenuItemSelected.HasDelegate)
+        {
+            await OnMenuItemSelected.InvokeAsync();
+        }
+    }
+
+    private async Task HandleMenuClick(MenuItemEventArgs _)
+    {
+        if (OnMenuItemSelected.HasDelegate)
+        {
+            await OnMenuItemSelected.InvokeAsync();
+        }
+    }
+}
+

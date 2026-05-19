@@ -1,0 +1,116 @@
+@page "/settings"
+@using YoloPilot.Models.Settings
+@using YoloPilot.Services.Settings
+@using YoloPilot.Services.Tunnel
+@using YoloPilot.WebApp.Theme
+@inject ISettingsService SettingsService
+@inject IDevTunnelService DevTunnelService
+@inject ThemeState ThemeState
+
+<PageTitle>Settings</PageTitle>
+
+<RadzenStack Gap="1rem">
+    <RadzenText TextStyle="TextStyle.H4">Settings</RadzenText>
+
+    <RadzenCard>
+        <RadzenStack Gap="1rem">
+            <RadzenText TextStyle="TextStyle.H6">Appearance & Routing</RadzenText>
+
+            <RadzenStack Gap="0.5rem">
+                <RadzenLabel Text="Theme" Component="ThemeDropDown" />
+                <RadzenDropDown Name="ThemeDropDown" TValue="string" Data="@themeOptions" @bind-Value="settings.Theme" Style="width: 100%;" />
+            </RadzenStack>
+
+            <RadzenStack Gap="0.5rem">
+                <RadzenLabel Text="Default Routing" Component="ModeDropDown" />
+                <RadzenDropDown Name="ModeDropDown" TValue="string" Data="@modeOptions" @bind-Value="settings.DefaultExecutionMode" Style="width: 100%;" />
+            </RadzenStack>
+
+            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                <RadzenSwitch @bind-Value="settings.ConfirmBeforeFleetRun" />
+                <RadzenText>Confirm before default fleet execution</RadzenText>
+            </RadzenStack>
+
+            <RadzenButton Text="Save Settings" Icon="save" Click="SaveAsync" ButtonStyle="ButtonStyle.Primary" />
+            @if (!string.IsNullOrWhiteSpace(statusMessage))
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Success" ShowIcon="true" Variant="Variant.Flat">@statusMessage</RadzenAlert>
+            }
+        </RadzenStack>
+    </RadzenCard>
+
+    <RadzenCard>
+        <RadzenStack Gap="1rem">
+            <RadzenText TextStyle="TextStyle.H6">Azure Dev Tunnel</RadzenText>
+            <RadzenAlert AlertStyle="AlertStyle.Info" ShowIcon="true" Variant="Variant.Flat">
+                Install Dev Tunnel CLI: Run <b>winget install Microsoft.devtunnel</b> (Windows) or <b>brew install --cask devtunnel</b> (macOS).
+            </RadzenAlert>
+
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem" Wrap="FlexWrap.Wrap">
+                <RadzenButton Text="Start Tunnel" Icon="play_arrow" Click="StartTunnelAsync" ButtonStyle="ButtonStyle.Success" Variant="Variant.Outlined" />
+                <RadzenButton Text="Stop Tunnel" Icon="stop" Click="StopTunnelAsync" ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined" />
+                <RadzenButton Text="Refresh" Icon="refresh" Click="RefreshStatusAsync" ButtonStyle="ButtonStyle.Secondary" Variant="Variant.Outlined" />
+            </RadzenStack>
+        </RadzenStack>
+    </RadzenCard>
+</RadzenStack>
+
+@if (tunnelStatus is not null)
+{
+    <RadzenDataList Data="@statusRows" TItem="StatusRow" WrapItems="false">
+        <Template Context="row">
+            <RadzenStack Orientation="Orientation.Horizontal" Gap="0.5rem">
+                <RadzenText Style="font-weight:600">@row.Label:</RadzenText>
+                <RadzenText>@row.Value</RadzenText>
+            </RadzenStack>
+        </Template>
+    </RadzenDataList>
+}
+
+@code {
+    private AppSettingsModel settings = new();
+    private YoloPilot.Models.Tunnel.DevTunnelStatus? tunnelStatus;
+    private string? statusMessage;
+    private readonly IEnumerable<string> themeOptions = ["light", "dark"];
+    private readonly IEnumerable<string> modeOptions = ["fleet", "agent", "direct"];
+
+    private IEnumerable<StatusRow> statusRows =>
+    [
+        new("Running", tunnelStatus?.IsRunning == true ? "Yes" : "No"),
+        new("Public URL", string.IsNullOrWhiteSpace(tunnelStatus?.PublicUrl) ? "N/A" : tunnelStatus!.PublicUrl!),
+        new("Last Error", string.IsNullOrWhiteSpace(tunnelStatus?.LastError) ? "None" : tunnelStatus!.LastError!),
+        new("Last Checked (UTC)", tunnelStatus?.LastCheckedUtc.ToString("u") ?? "N/A")
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        settings = await SettingsService.GetAsync();
+        tunnelStatus = await DevTunnelService.GetStatusAsync();
+    }
+
+    private async Task SaveAsync(MouseEventArgs _)
+    {
+        await SettingsService.SaveAsync(settings);
+        ThemeState.SetTheme(settings.Theme);
+        statusMessage = "Settings saved.";
+    }
+
+    private async Task StartTunnelAsync(MouseEventArgs _)
+    {
+        var result = await DevTunnelService.StartAsync(7162);
+        tunnelStatus = result.Status;
+    }
+
+    private async Task StopTunnelAsync(MouseEventArgs _)
+    {
+        var result = await DevTunnelService.StopAsync();
+        tunnelStatus = result.Status;
+    }
+
+    private async Task RefreshStatusAsync(MouseEventArgs _)
+    {
+        tunnelStatus = await DevTunnelService.GetStatusAsync();
+    }
+
+    private sealed record StatusRow(string Label, string Value);
+}
